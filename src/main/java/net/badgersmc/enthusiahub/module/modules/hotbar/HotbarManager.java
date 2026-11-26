@@ -81,7 +81,9 @@ public class HotbarManager extends Module {
             registerHotbarItem(new net.badgersmc.enthusiahub.module.modules.hotbar.items.StartSurvivalItem(
                     this, ItemStackBuilder.getItemStack(section).build(), entry));
         } else if (config.getBoolean("start_survival.enabled", false)) {
-            getPlugin().getLogger().warning("Start Survival disabled: invalid target/slot or a reserved hotbar slot.");
+            getPlugin().getLogger().warning("Start Survival disabled: server='" + config.getString("start_survival.server")
+                    + "', slot=" + config.getInt("start_survival.slot", 4)
+                    + " is invalid or the slot is reserved by another hotbar feature. Change start_survival.slot or the feature's slot.");
         }
 		giveItems();
 
