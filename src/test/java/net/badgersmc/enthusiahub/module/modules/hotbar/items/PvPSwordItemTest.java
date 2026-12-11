@@ -49,6 +49,7 @@ class PvPSwordItemTest {
         when(player.isOnline()).thenReturn(true);
         when(player.getLocation()).thenReturn(mock(Location.class));
         when(player.getInventory()).thenReturn(mock(PlayerInventory.class));
+        when(player.getInventory().getArmorContents()).thenReturn(new ItemStack[4]);
         when(scheduler.runTaskTimer(eq(plugin), any(Runnable.class), eq(0L), eq(20L))).thenAnswer(call -> {
             tick.set(call.getArgument(1)); return task;
         });
@@ -63,11 +64,18 @@ class PvPSwordItemTest {
             verify(swordMeta).setUnbreakable(true);
             item.onInteract(player);
             var armorMeta = mock(ArmorMeta.class);
+            var tags = mock(PersistentDataContainer.class);
+            when(armorMeta.getPersistentDataContainer()).thenReturn(tags);
+            when(tags.has(any(), eq(PersistentDataType.BYTE))).thenReturn(true);
             try (var armor = mockConstruction(ItemStack.class, (stack, context) -> when(stack.getItemMeta()).thenReturn(armorMeta))) {
                 tick.get().run();
                 assertTrue(item.isInPvPMode(player));
                 assertEquals(4, armor.constructed().size());
                 verify(armorMeta, times(4)).setUnbreakable(true);
+                verify(tags, times(4)).set(any(), eq(PersistentDataType.BYTE), eq((byte) 1));
+                when(player.getInventory().getHelmet()).thenReturn(armor.constructed().get(0));
+                var unrelated = mock(ItemStack.class);
+                when(player.getInventory().getChestplate()).thenReturn(unrelated);
                 for (var stack : armor.constructed()) verify(stack).setItemMeta(armorMeta);
             }
             var deferredRespawn = new AtomicReference<Runnable>();
@@ -80,6 +88,7 @@ class PvPSwordItemTest {
             item.onWorldExit(new PlayerChangedWorldEvent(player, mock(org.bukkit.World.class)));
             assertFalse(item.isInPvPMode(player));
             verify(player.getInventory()).setHelmet(null);
+            verify(player.getInventory(), never()).setChestplate(null);
             verify(task).cancel();
             try (var lateArmor = mockConstruction(ItemStack.class, (stack, context) -> when(stack.getItemMeta()).thenReturn(armorMeta))) {
                 deferredRespawn.get().run();

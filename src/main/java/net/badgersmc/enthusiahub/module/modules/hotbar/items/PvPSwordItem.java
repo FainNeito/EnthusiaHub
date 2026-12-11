@@ -22,7 +22,11 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -139,6 +143,11 @@ public class PvPSwordItem extends HotbarItem {
     }
 
     private void enablePvPMode(Player player) {
+        if (hasOtherEquipment(player)) {
+            player.sendMessage(TextUtil.color(getHotbarManager().getConfig(ConfigType.SETTINGS)
+                    .getString("pvp_sword.occupied_armor", "&cRemove your armor before entering Hub PvP.")));
+            return;
+        }
         pvpMode.add(player.getUniqueId());
         Messages.PVP_SWORD_PVP_ENABLED.send(player);
 
@@ -244,6 +253,7 @@ public class PvPSwordItem extends HotbarItem {
 
         if (meta != null) {
             meta.setUnbreakable(true);
+            meta.getPersistentDataContainer().set(armorKey(), PersistentDataType.BYTE, (byte) 1);
             // Apply enchantments
             List<String> enchantments = armorSection.getStringList("enchantments");
             for (String enchantString : enchantments) {
@@ -276,14 +286,33 @@ public class PvPSwordItem extends HotbarItem {
         return armor;
     }
 
+    private NamespacedKey armorKey() {
+        return new NamespacedKey(getPlugin(), "pvp_kit_armor");
+    }
+
+    private boolean isKitArmor(ItemStack stack) {
+        if (stack == null) return false;
+        ItemMeta meta = stack.getItemMeta();
+        return meta != null && meta.getPersistentDataContainer().has(armorKey(), PersistentDataType.BYTE);
+    }
+
+    private boolean hasOtherEquipment(Player player) {
+        for (ItemStack stack : player.getInventory().getArmorContents()) {
+            if (stack != null && !stack.isEmpty() && !isKitArmor(stack)) return true;
+        }
+        return false;
+    }
+
     private void removeArmor(Player player) {
-        player.getInventory().setHelmet(null);
-        player.getInventory().setChestplate(null);
-        player.getInventory().setLeggings(null);
-        player.getInventory().setBoots(null);
+        var inventory = player.getInventory();
+        if (isKitArmor(inventory.getHelmet())) inventory.setHelmet(null);
+        if (isKitArmor(inventory.getChestplate())) inventory.setChestplate(null);
+        if (isKitArmor(inventory.getLeggings())) inventory.setLeggings(null);
+        if (isKitArmor(inventory.getBoots())) inventory.setBoots(null);
     }
 
     private boolean isSword(ItemStack item) {
+        if (item == null) return false;
         ItemMeta meta = item.getItemMeta();
         return meta != null && getKey().equals(meta.getPersistentDataContainer().get(new NamespacedKey(getPlugin(), "hotbarItem"), PersistentDataType.STRING));
     }
@@ -331,17 +360,22 @@ public class PvPSwordItem extends HotbarItem {
         pvpMode.remove(player.getUniqueId());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onPlayerDeath(PlayerDeathEvent event) {
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onKitDrops(PlayerDeathEvent event) {
         super.onPlayerDeath(event);
+        if (isInPvPMode(event.getEntity())) event.getDrops().removeIf(this::isKitArmor);
+    }
+
+    @Override
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlayerDeath(PlayerDeathEvent event) {
         Player player = event.getEntity();
 
         // Exit PvP mode on death if configured
         FileConfiguration config = getHotbarManager().getConfig(ConfigType.SETTINGS);
         if (config.getBoolean("pvp_sword.death.exit_pvp_mode", true)) {
-            if (pvpMode.contains(player.getUniqueId())) {
-                pvpMode.remove(player.getUniqueId());
-                // Armor will be removed naturally on death
+            if (pvpMode.remove(player.getUniqueId()) && event.getKeepInventory()) {
+                removeArmor(player);
             }
         }
 
@@ -357,27 +391,49 @@ public class PvPSwordItem extends HotbarItem {
             scheduler.runTask(getPlugin(), () -> {
                 if (player.isOnline() && isInPvPMode(player)
                         && !getHotbarManager().inDisabledWorld(player.getLocation())
-                        && !BuildMode.getInstance().isPresent(player.getUniqueId())) applyArmor(player);
+                        && !BuildMode.getInstance().isPresent(player.getUniqueId())) {
+                    if (hasOtherEquipment(player)) {
+                        pvpMode.remove(player.getUniqueId());
+                        removeArmor(player);
+                    } else {
+                        applyArmor(player);
+                    }
+                }
             });
         }
     }
 
-    @EventHandler
+    private boolean protectsKitHere(Player player) {
+        return !getHotbarManager().inDisabledWorld(player.getLocation())
+                && !BuildMode.getInstance().isPresent(player.getUniqueId());
+    }
+
+    private boolean locked(Player player, ItemStack stack) {
+        return (isMovementLocked() && isSword(stack)) || (isInPvPMode(player) && isKitArmor(stack));
+    }
+
+    @EventHandler(ignoreCancelled = true)
     public void onPlayerDropItem(PlayerDropItemEvent event) {
         Player player = event.getPlayer();
+        if (protectsKitHere(player) && locked(player, event.getItemDrop().getItemStack())) {
+            event.setCancelled(true);
+        }
+    }
 
-        // Prevent dropping PvP armor while in PvP mode
-        if (pvpMode.contains(player.getUniqueId())) {
-            ItemStack item = event.getItemDrop().getItemStack();
-            Material type = item.getType();
+    @EventHandler(ignoreCancelled = true)
+    public void onHandSwap(PlayerSwapHandItemsEvent event) {
+        Player player = event.getPlayer();
+        if (protectsKitHere(player)
+                && (locked(player, event.getMainHandItem()) || locked(player, event.getOffHandItem()))) {
+            event.setCancelled(true);
+        }
+    }
 
-            // Check if it's armor
-            if (type.name().endsWith("_HELMET") ||
-                type.name().endsWith("_CHESTPLATE") ||
-                type.name().endsWith("_LEGGINGS") ||
-                type.name().endsWith("_BOOTS")) {
-                event.setCancelled(true);
-            }
+    @EventHandler(ignoreCancelled = true)
+    public void onKitDrag(InventoryDragEvent event) {
+        if (event.getWhoClicked() instanceof Player player && protectsKitHere(player)
+                && locked(player, event.getOldCursor())) {
+            event.setCancelled(true);
         }
     }
 
@@ -432,52 +488,20 @@ public class PvPSwordItem extends HotbarItem {
         }
     }
 
-    @EventHandler
-    public void onInventoryClick(org.bukkit.event.inventory.InventoryClickEvent event) {
-        super.onInventoryClick(event);
-        if (!(event.getWhoClicked() instanceof Player player)) return;
-
-        // Prevent moving PvP armor while in PvP mode
-        if (pvpMode.contains(player.getUniqueId())) {
-            // Check current item (item being clicked)
-            ItemStack currentItem = event.getCurrentItem();
-            if (currentItem != null) {
-                Material type = currentItem.getType();
-
-                // Check if it's armor in armor slots (slots 36-39)
-                if (event.getSlot() >= 36 && event.getSlot() <= 39 &&
-                    (type.name().endsWith("_HELMET") ||
-                     type.name().endsWith("_CHESTPLATE") ||
-                     type.name().endsWith("_LEGGINGS") ||
-                     type.name().endsWith("_BOOTS"))) {
-                    event.setCancelled(true);
-                    return;
-                }
-            }
-
-            // Also check cursor item (item being placed) for armor slots
-            ItemStack cursorItem = event.getCursor();
-            if (cursorItem != null && event.getSlot() >= 36 && event.getSlot() <= 39) {
-                Material type = cursorItem.getType();
-                if (type.name().endsWith("_HELMET") ||
-                    type.name().endsWith("_CHESTPLATE") ||
-                    type.name().endsWith("_LEGGINGS") ||
-                    type.name().endsWith("_BOOTS")) {
-                    event.setCancelled(true);
-                    return;
-                }
-            }
-
-            // Block shift-click of armor
-            if (event.isShiftClick() && currentItem != null) {
-                Material type = currentItem.getType();
-                if (type.name().endsWith("_HELMET") ||
-                    type.name().endsWith("_CHESTPLATE") ||
-                    type.name().endsWith("_LEGGINGS") ||
-                    type.name().endsWith("_BOOTS")) {
-                    event.setCancelled(true);
-                }
-            }
+    @Override
+    @EventHandler(ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player) || !protectsKitHere(player)) return;
+        // The number key / offhand source is not necessarily the clicked slot or cursor.
+        ItemStack swap = null;
+        if (event.getClick() == ClickType.NUMBER_KEY) {
+            int button = event.getHotbarButton();
+            if (button >= 0 && button < 9) swap = player.getInventory().getItem(button);
+        } else if (event.getClick() == ClickType.SWAP_OFFHAND) {
+            swap = player.getInventory().getItemInOffHand();
+        }
+        if (locked(player, event.getCurrentItem()) || locked(player, event.getCursor()) || locked(player, swap)) {
+            event.setCancelled(true);
         }
     }
 }
