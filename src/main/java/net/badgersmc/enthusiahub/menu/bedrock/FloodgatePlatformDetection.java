@@ -28,10 +28,15 @@ public class FloodgatePlatformDetection {
         // Check Floodgate
         try {
             floodgateApi = FloodgateApi.getInstance();
-            floodgateAvailable = true;
-            plugin.getLogger().info("Floodgate API detected - Bedrock player support enabled");
-        } catch (Exception e) {
-            plugin.getLogger().info("Floodgate API not found - Bedrock menus will be unavailable");
+            floodgateAvailable = floodgateApi != null;
+            plugin.getLogger().info(floodgateAvailable
+                    ? "Floodgate API detected - Bedrock player support enabled"
+                    : "Floodgate API not initialized - Bedrock menus will be unavailable");
+        } catch (Exception | LinkageError e) {
+            // Floodgate is compileOnly/softdepend; without it, resolution throws NoClassDefFoundError.
+            plugin.getLogger().info("Floodgate API unavailable (" + e.getClass().getSimpleName()
+                    + ") - Bedrock menus disabled; Java menus remain available");
+            floodgateApi = null;
             floodgateAvailable = false;
         }
 
@@ -40,7 +45,7 @@ public class FloodgatePlatformDetection {
             Class.forName("org.geysermc.cumulus.form.Form");
             cumulusAvailable = true;
             plugin.getLogger().info("Cumulus API detected - Bedrock forms support enabled");
-        } catch (ClassNotFoundException e) {
+        } catch (ClassNotFoundException | LinkageError e) {
             plugin.getLogger().info("Cumulus API not found - Bedrock menus will be unavailable");
             cumulusAvailable = false;
         }
@@ -59,7 +64,7 @@ public class FloodgatePlatformDetection {
 
         try {
             return floodgateApi.isFloodgatePlayer(player.getUniqueId());
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             plugin.getLogger().log(Level.WARNING, "Error checking if player is Bedrock player: " + e.getMessage(), e);
             return false;
         }
