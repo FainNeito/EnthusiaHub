@@ -17,6 +17,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - run: python3 -B scripts/test_verify_release.py
       - run: gradle clean test shadowJar --console=plain
       - uses: actions/upload-artifact@v4
         if: always()
