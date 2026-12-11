@@ -20,6 +20,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.List;
 import java.util.Objects;
 
@@ -106,7 +107,13 @@ public class HotbarManager extends Module {
                     if (separator <= 0) throw new IllegalArgumentException("Invalid PvP sword enchantment: " + text);
                     java.util.LinkedHashMap<String, Integer> enchantment = new java.util.LinkedHashMap<>();
                     enchantment.put(text.substring(0, separator).trim(), Integer.parseInt(text.substring(separator + 1).trim()));
-                    normalized.add(enchantment);
+                    enchantment.keySet().removeIf(HotbarManager::isSwordKnockback);
+                    if (!enchantment.isEmpty()) normalized.add(enchantment);
+                } else if (entry instanceof Map<?, ?> configured) {
+                    // Copy only the PvP sword's enchantments; never rewrite saved config or affect unrelated items.
+                    var enchantment = new java.util.LinkedHashMap<>(configured);
+                    enchantment.keySet().removeIf(key -> key instanceof String name && isSwordKnockback(name));
+                    if (!enchantment.isEmpty()) normalized.add(enchantment);
                 } else {
                     normalized.add(entry);
                 }
@@ -114,6 +121,10 @@ public class HotbarManager extends Module {
             copy.set("enchantments", normalized);
         }
         return copy;
+    }
+
+    private static boolean isSwordKnockback(String name) {
+        return "knockback".equalsIgnoreCase(name.trim()) || "minecraft:knockback".equalsIgnoreCase(name.trim());
     }
 
 	public List<HotbarItem> getHotbarItems() {

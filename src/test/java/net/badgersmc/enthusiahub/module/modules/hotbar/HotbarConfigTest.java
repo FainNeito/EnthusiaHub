@@ -24,10 +24,30 @@ class HotbarConfigTest {
     @Test void existingLiveStringEnchantmentsAndCurrentMapsBothLoadWithoutChangingConfig() {
         var original = new YamlConfiguration();
         original.set("material", "IRON_SWORD");
-        original.set("enchantments", List.of("SHARPNESS:1", "KNOCKBACK:1", new LinkedHashMap<>(Map.of("UNBREAKING", 3))));
+        var configured = new LinkedHashMap<>(Map.of("UNBREAKING", 3, "knockback", 2));
+        var originalEnchantments = List.of("SHARPNESS:1", "KNOCKBACK:1", "minecraft:knockback:4", configured);
+        original.set("enchantments", originalEnchantments);
         var adapted = HotbarManager.compatibleSwordConfig(original);
         assertEquals("IRON_SWORD", adapted.getString("material"));
-        assertEquals(List.of(Map.of("SHARPNESS", 1), Map.of("KNOCKBACK", 1), Map.of("UNBREAKING", 3)), adapted.getList("enchantments"));
-        assertEquals("SHARPNESS:1", original.getList("enchantments").getFirst());
+        assertEquals(List.of(Map.of("SHARPNESS", 1), Map.of("UNBREAKING", 3)), adapted.getList("enchantments"));
+        assertEquals(originalEnchantments, original.getList("enchantments"));
+        assertEquals(2, configured.get("knockback"));
+    }
+
+    @Test void liveHubKnockbackMapIsRemovedWithoutLosingSharpness() {
+        var live = new YamlConfiguration();
+        try {
+            live.loadFromString("""
+                    material: IRON_SWORD
+                    enchantments:
+                    - SHARPNESS: 1
+                    - KNOCKBACK: 1
+                    """);
+        } catch (org.bukkit.configuration.InvalidConfigurationException e) {
+            throw new AssertionError(e);
+        }
+        var adapted = HotbarManager.compatibleSwordConfig(live);
+        assertEquals(List.of(Map.of("SHARPNESS", 1)), adapted.getList("enchantments"));
+        assertEquals(List.of(Map.of("SHARPNESS", 1), Map.of("KNOCKBACK", 1)), live.getList("enchantments"));
     }
 }

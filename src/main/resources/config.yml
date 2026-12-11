@@ -520,7 +520,7 @@ pvp_sword:
 
   # Sword item configuration
   sword:
-    material: DIAMOND_SWORD
+    material: IRON_SWORD
     display_name: "&c&lPvP Sword"
     lore:
       - ""
@@ -546,19 +546,19 @@ pvp_sword:
   # Armor configuration
   armor:
     helmet:
-      material: DIAMOND_HELMET
+      material: IRON_HELMET
       enchantments:
         - "unbreaking:3"
     chestplate:
-      material: DIAMOND_CHESTPLATE
+      material: IRON_CHESTPLATE
       enchantments:
         - "unbreaking:3"
     leggings:
-      material: DIAMOND_LEGGINGS
+      material: IRON_LEGGINGS
       enchantments:
         - "unbreaking:3"
     boots:
-      material: DIAMOND_BOOTS
+      material: IRON_BOOTS
       enchantments:
         - "unbreaking:3"
 

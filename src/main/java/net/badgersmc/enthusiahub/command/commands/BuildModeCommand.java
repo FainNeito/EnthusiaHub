@@ -65,7 +65,7 @@ public class BuildModeCommand {
 				}
 			}
 
-			if (!(sender.hasPermission(Permissions.COMMAND_BUILD_MODE.getPermission())) || !(sender.hasPermission(Permissions.COMMAND_BUILD_MODE_OTHERS.getPermission()))) {
+			if (!sender.hasPermission(Permissions.COMMAND_BUILD_MODE.getPermission())) {
 				if(BuildMode.getInstance().isPresent(((Player) sender).getUniqueId())){
 					remove(bm, target);
 					return;
