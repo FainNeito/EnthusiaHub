@@ -68,6 +68,11 @@ public abstract class HotbarItem implements Listener {
 		return slot;
 	}
 
+	// Legacy setter name is inverted: true comes from disable_inventory_movement.
+	protected boolean isMovementLocked() {
+		return allowMovement;
+	}
+
 	public void setAllowMovement(boolean allowMovement) {
 		this.allowMovement = allowMovement;
 	}

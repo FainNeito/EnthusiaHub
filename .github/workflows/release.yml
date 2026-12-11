@@ -1,69 +1,115 @@
-name: Build and Release All Branches
+name: Release reviewed EnthusiaHub merge
 
 on:
   workflow_dispatch:
     inputs:
-      release_version:
-        description: 'The version number for the release (e.g., 1.0.0)'
+      reviewed_sha:
+        description: Full SHA of the reviewed merge on master
         required: true
+        type: string
+      release_version:
+        description: Exact plugin version, without v (for example 3.7.4)
+        required: true
+        type: string
+      mode:
+        description: Verify only unless publication is explicitly approved
+        required: true
+        type: choice
+        default: verify
+        options: [verify, draft, publish]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hub-releases
+  cancel-in-progress: false
+
+env:
+  REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+  RELEASE_VERSION: ${{ inputs.release_version }}
 
 jobs:
-  build-and-release:
+  build:
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-    - name: Set up JDK 21
-      uses: actions/setup-java@v3
-      with:
-        distribution: 'temurin'  # Use the Eclipse Temurin distribution
-        java-version: '21'
+      - name: Require exact dispatch target
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/master ]]
+          [[ "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '23'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Verify and assemble one shaded JAR
+        run: |
+          set -euo pipefail
+          python3 -B scripts/test_verify_release.py
+          gradle clean test shadowJar --console=plain
+      - name: Check merge, JAR identity and required components
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          MASTER_SHA=$(gh api "repos/$GITHUB_REPOSITORY/branches/master" --jq .commit.sha)
+          MERGED_PULLS=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | {merge_commit_sha,merged_at,base:{ref:.base.ref,repo:{full_name:.base.repo.full_name}}}]')
+          export MASTER_SHA MERGED_PULLS
+          python3 -B scripts/verify_release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-hub-${{ github.sha }}
+          path: build/release/
+          if-no-files-found: error
 
-    - name: Checkout code
-      uses: actions/checkout@v2
-      with:
-        fetch-depth: 0  # Fetch all history for all branches
-
-    - name: Get all branches
-      run: |
-        git fetch --all
-        git branch -r | grep -v '\->' | sed 's/origin\///' > branches.txt
-      shell: bash
-
-    - name: Compile and Package Each Branch
-      run: |
-        while IFS= read -r branch
-        do
-          echo "Processing branch: $branch"
-          git checkout $branch
-          mvn clean package -DskipTests
-        done < branches.txt
-      shell: bash
-
-    - name: Create Release
-      id: create_release
-      uses: actions/create-release@v1
-      with:
-        tag_name: "v${{ github.event.inputs.release_version }}"
-        release_name: "DeluxeHub - v${{ github.event.inputs.release_version }}"
-        body: |
-          Feel free to join our discord if you need help! :)
-          https://discord.gg/uQkg8ZeHzK
-        draft: false
-        prerelease: false
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Upload Release Assets
-      run: |
-        while IFS= read -r branch
-        do
-          for file in target/*.jar; do
-            if [ -f "$file" ]; then
-              echo "Uploading $file from branch $branch"
-              gh release upload "v${{ github.event.inputs.release_version }}" "$file" --clobber
-            fi
-          done
-        done < branches.txt
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      shell: bash
+  release:
+    if: inputs.mode == 'draft' || inputs.mode == 'publish'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-hub-${{ github.sha }}
+          path: release
+      - name: Check freshness again and create, never replace, the requested release
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/master && "$REVIEWED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$ ]]
+          jar="EnthusiaHub-$RELEASE_VERSION.jar"
+          [[ -f "$jar" && ! -L "$jar" && "$(cat SOURCE)" == "$GITHUB_SHA" ]]
+          sha256sum "$jar" SOURCE | cmp - SHA256SUMS
+          tag="v$RELEASE_VERSION"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/master" --jq .commit.sha)" == "$GITHUB_SHA" ]]
+          matches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$tag" <<< "$matches"; then
+            echo "Tag already exists; refusing to reuse it." >&2
+            exit 1
+          fi
+          case "$MODE" in
+            draft) extra=(--draft) ;;
+            publish) extra=() ;;
+            *) exit 1 ;;
+          esac
+          gh release create "$tag" "$jar" SOURCE SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "EnthusiaHub $tag" \
+            --notes "Reviewed master merge: $GITHUB_SHA. Compare with live and queued builds before deployment." \
+            "${extra[@]}"
