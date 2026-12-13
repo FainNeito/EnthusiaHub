@@ -124,7 +124,7 @@ final class StartSurvivalItemTest {
         assertEquals(2, lines.size());
         var rendered = lines.stream().map(LegacyComponentSerializer.legacySection()::deserialize)
                 .map(PlainTextComponentSerializer.plainText()::serialize).toList();
-        assertEquals(java.util.List.of("[ ᴇɴᴛʜᴜsɪᴀ ] Welcome to the network.", "Use Start Survival to join the SMP."), rendered);
+        assertEquals(java.util.List.of("[ ᴇɴᴛʜᴜsɪᴀ ] Welcome to Enthusia!", "Use Start Survival to join the SMP."), rendered);
         assertTrue(rendered.get(1).codePoints().allMatch(c -> c >= 32 && c < 127));
         for (String line : rendered) {
             assertTrue(line.codePoints().noneMatch(c -> Character.getType(c) == Character.PRIVATE_USE));

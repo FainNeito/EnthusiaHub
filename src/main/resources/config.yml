@@ -64,7 +64,7 @@ start_survival:
     enabled: false
     # An explicit list replaces both lines. Set [] to suppress this tip.
     messages:
-      - "<dark_gray>[ </dark_gray><gradient:#ffd36a:#f6a531>ᴇɴᴛʜᴜsɪᴀ</gradient><dark_gray> ]</dark_gray> <#f0ebe0>Welcome to the network.</#f0ebe0>"
+      - "<dark_gray>[ </dark_gray><gradient:#ffd36a:#f6a531>ᴇɴᴛʜᴜsɪᴀ</gradient><dark_gray> ]</dark_gray> <#f0ebe0>Welcome to Enthusia!</#f0ebe0>"
       - "<#f0ebe0>Use </#f0ebe0><#ffc354>Start Survival</#ffc354><#f0ebe0> to join the SMP.</#f0ebe0>"
   item:
     material: GRASS_BLOCK

@@ -2,7 +2,7 @@
 
 ## Two-line first-use copy
 
-- `[ ᴇɴᴛʜᴜsɪᴀ ] Welcome to the network.`
+- `[ ᴇɴᴛʜᴜsɪᴀ ] Welcome to Enthusia!`
 - `Use Start Survival to join the SMP.`
 
 The small-caps badge follows the selector's existing lowercase-s convention without using a custom glyph or font. Warm amber, gray brackets and off-white instructions distinguish this from the lavender selector. The action retains its ordinary spelling. Only the optional welcome defaults and omitted-list fallback change; tests exercise the real TextUtil serializer and require both sources to agree. An explicit list remains authoritative, including an empty one. The original title, generic chat, direct item, selector, joinslot, delay and eligibility controls stay unchanged.
