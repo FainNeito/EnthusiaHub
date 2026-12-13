@@ -276,6 +276,7 @@ anti_swear:
 
 world_settings:
   # Player
+  disable_item_durability: true
   disable_hunger_loss: true
   disable_fall_damage: true
   disable_player_pvp: true
