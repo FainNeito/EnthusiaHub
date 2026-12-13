@@ -1,5 +1,8 @@
 # Survival entry requirements
 
+## HUB-RET-003
+WHEN the opt-in first-time welcome is active, let the existing generic Hub greeting, configured title and held-item toast run first. The Survival item and the original amethyst selector must work immediately; never delay input or change existing join actions. Send the welcome only to the same eligible, connected first-join session still in its original allowed world with the owned entry. Do not repeat, leak to a reconnect, or retain work across use, logout, world changes, reload, or shutdown.
+
 ## HUB-RET-002
 WHEN the optional welcome is enabled and a first-time Hub player receives the owned Start Survival item THE SYSTEM SHALL send concise configurable chat explaining Enthusia and how to use the item to enter SMP.
 

@@ -1,5 +1,17 @@
 # Start Survival pilot: production-parity correction
 
+## Follow-up: preserve the existing selector and make first-use guidance visible
+
+The reconciled 210bd70 baseline retained the real Hub selector, but its new welcome arrived before the normal join burst. An isolated ordinary Java 26.3 protocol session with the saved selector/menu fields and a sanitized join-action sequence observed all three pilot messages **before** nine other chat packets. Shortening a message alone cannot prevent the following packets from scrolling it off the screen.
+
+Only the optional first-time chat now waits 90 server ticks (about 4.5 seconds at 20 TPS). This is tuned to the current generic greeting at tick 3 and the 20/40/20-tick title, not a universal title detector. Slot choice, selector, generic actions and both routes remain immediate. No new command or permission. The scheduler cancels on use of the new entry, quit, world change and module unload. At delivery it rechecks session, world, online status, first-join status, build permission state, item ownership, live entry settings and nonblank welcome copy. A canceled tip is not replayed.
+
+The approved selector fixture is an amethyst shard in the first slot with the existing small-cap gradient, lore, menu action and marker; no model override was declared. Its 27-slot Java menu has 26 gray fillers and a center Totem leading to SMP. The default hotbar selection is already human slot 5. Bow and hider stay in slots 7 and 9, respectively. Do not replace deployed settings or menus with test defaults. Both pilot switches remain off by default.
+
+Before release, check exact merged source, installed and staged JARs, effective slot reservations (including other plugins), title timing, live pack, native Java and Bedrock behavior. On any mismatch leave the pilot off. No production mutation, activation, parent update or upstream merge is implied by this local work.
+
+## Baseline verification (210bd70)
+
 This is a local fork candidate, not a deployment artifact. Production, parent repositories, Tags, and Teleport were not changed.
 
 The November handoff was pinned to `340181b043d992e9df1c5bafd6720322389d352c`. Its build did not retain Hub's deployed container and item-wear protection, self build-mode permission handling, or mixed legacy/MiniMessage rendering. Those paths were recovered from the local Hub maintenance source and checked against the archived production JAR after confirming that its SHA-256 still matched the installed file.

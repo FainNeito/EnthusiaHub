@@ -20,9 +20,19 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import net.badgersmc.enthusiahub.config.ConfigType;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 final class StartSurvivalItemTest {
+    private static YamlConfiguration configuredEntry() {
+        var config = new YamlConfiguration();
+        config.set("start_survival.enabled", true);
+        config.set("start_survival.server", "SMP");
+        config.set("start_survival.welcome.enabled", true);
+        return config;
+    }
+
     @Test
     void firstJoinWelcomeRequiresAnActualOwnedEntryAndPreservesJoinSelection() {
         try (var mode = mockStatic(BuildMode.class)) {
@@ -32,9 +42,15 @@ final class StartSurvivalItemTest {
             when(plugin.namespace()).thenReturn("enthusiahub");
             var manager = mock(HotbarManager.class);
             when(manager.getPlugin()).thenReturn(plugin);
-            var config = new YamlConfiguration();
-            config.set("start_survival.welcome.enabled", true);
+            var config = configuredEntry();
             config.set("start_survival.welcome.messages", java.util.List.of("Welcome to Enthusia!", "Use Start Survival to join SMP."));
+            var server = mock(org.bukkit.Server.class);
+            var scheduler = mock(org.bukkit.scheduler.BukkitScheduler.class);
+            var scheduled = mock(org.bukkit.scheduler.BukkitTask.class);
+            when(plugin.getServer()).thenReturn(server);
+            when(plugin.isEnabled()).thenReturn(true);
+            when(server.getScheduler()).thenReturn(scheduler);
+            when(scheduler.runTaskLater(eq(plugin), any(Runnable.class), eq(90L))).thenReturn(scheduled);
             when(manager.getConfig(ConfigType.SETTINGS)).thenReturn(config);
             var template = mock(ItemStack.class);
             var meta = mock(ItemMeta.class);
@@ -57,9 +73,15 @@ final class StartSurvivalItemTest {
             when(event.getPlayer()).thenReturn(player);
 
             entry.hotbarPlayerJoin(event);
+            verify(player, never()).sendMessage(anyString());
+            verify(inventory).setHeldItemSlot(4);
+            when(server.getPlayer(player.getUniqueId())).thenReturn(player);
+            var delivery = ArgumentCaptor.forClass(Runnable.class);
+            verify(scheduler).runTaskLater(eq(plugin), delivery.capture(), eq(90L));
+            delivery.getValue().run();
+            delivery.getValue().run(); // A stale scheduler callback must be harmless.
             verify(player).sendMessage("Welcome to Enthusia!");
             verify(player).sendMessage("Use Start Survival to join SMP.");
-            verify(inventory).setHeldItemSlot(4);
             clearInvocations(player);
             when(player.hasPlayedBefore()).thenReturn(true);
             entry.hotbarPlayerJoin(event);
@@ -72,6 +94,7 @@ final class StartSurvivalItemTest {
             config.set("start_survival.welcome.messages", java.util.List.of());
             entry.hotbarPlayerJoin(event);
             verify(player, never()).sendMessage(anyString());
+            verify(scheduler, times(1)).runTaskLater(eq(plugin), any(Runnable.class), anyLong());
         }
     }
 
@@ -84,8 +107,7 @@ final class StartSurvivalItemTest {
             when(plugin.namespace()).thenReturn("enthusiahub");
             var manager = mock(HotbarManager.class);
             when(manager.getPlugin()).thenReturn(plugin);
-            var config = new YamlConfiguration();
-            config.set("start_survival.welcome.enabled", true);
+            var config = configuredEntry();
             when(manager.getConfig(ConfigType.SETTINGS)).thenReturn(config);
             var template = mock(ItemStack.class);
             when(template.clone()).thenReturn(template);
@@ -154,6 +176,93 @@ final class StartSurvivalItemTest {
             when(buildMode.isPresent(player.getUniqueId())).thenReturn(true);
             item.giveItem(player);
             verify(inventory, times(1)).setItem(anyInt(), any(ItemStack.class));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"quit", "switch", "disable", "earlyUse", "offline", "newSession", "world",
+            "build", "blocked", "replaced", "return", "optOut", "pluginStopped",
+            "routeChanged", "entryDisabled", "slotConflict", "emptyCopy"})
+    void pendingWelcomeCannotEscapeItsFirstJoin(String change) {
+        try (var mode = mockStatic(BuildMode.class)) {
+            var build = mock(BuildMode.class);
+            mode.when(BuildMode::getInstance).thenReturn(build);
+            var plugin = mock(EnthusiaHubPlugin.class);
+            var server = mock(org.bukkit.Server.class);
+            var scheduler = mock(org.bukkit.scheduler.BukkitScheduler.class);
+            var task = mock(org.bukkit.scheduler.BukkitTask.class);
+            var delivery = ArgumentCaptor.forClass(Runnable.class);
+            when(plugin.namespace()).thenReturn("enthusiahub");
+            when(plugin.getServer()).thenReturn(server);
+            when(plugin.isEnabled()).thenReturn(true);
+            when(server.getScheduler()).thenReturn(scheduler);
+            when(scheduler.runTaskLater(eq(plugin), delivery.capture(), eq(90L))).thenReturn(task);
+            var manager = mock(HotbarManager.class);
+            when(manager.getPlugin()).thenReturn(plugin);
+            var config = configuredEntry();
+            when(manager.getConfig(ConfigType.SETTINGS)).thenReturn(config);
+            var player = mock(Player.class);
+            var inventory = mock(PlayerInventory.class);
+            UUID id = UUID.randomUUID();
+            when(player.getName()).thenReturn("Pilot");
+            when(player.getUniqueId()).thenReturn(id);
+            when(player.isOnline()).thenReturn(true);
+            when(player.getInventory()).thenReturn(inventory);
+            when(server.getPlayer(id)).thenReturn(player);
+            var item = mock(ItemStack.class);
+            var meta = mock(ItemMeta.class);
+            var data = mock(PersistentDataContainer.class);
+            when(item.getType()).thenReturn(Material.GRASS_BLOCK);
+            when(item.hasItemMeta()).thenReturn(true);
+            when(item.clone()).thenReturn(item);
+            when(item.getItemMeta()).thenReturn(meta);
+            when(meta.getPersistentDataContainer()).thenReturn(data);
+            when(data.get(any(org.bukkit.NamespacedKey.class), eq(PersistentDataType.STRING))).thenReturn("START_SURVIVAL");
+            when(inventory.getItem(4)).thenReturn(item);
+            var entry = new StartSurvivalItem(manager, item, new SurvivalEntrySettings(4, "SMP", true));
+            var event = mock(PlayerJoinEvent.class);
+            when(event.getPlayer()).thenReturn(player);
+            entry.hotbarPlayerJoin(event);
+            entry.hotbarPlayerJoin(event);
+            assertEquals(1, delivery.getAllValues().size());
+            verify(player, never()).sendMessage(anyString());
+            switch (change) {
+                case "quit" -> {
+                    var quit = mock(org.bukkit.event.player.PlayerQuitEvent.class);
+                    when(quit.getPlayer()).thenReturn(player);
+                    entry.abandonOnQuit(quit);
+                }
+                case "switch" -> {
+                    var move = mock(org.bukkit.event.player.PlayerChangedWorldEvent.class);
+                    when(move.getPlayer()).thenReturn(player);
+                    entry.abandonOnWorldChange(move);
+                }
+                case "disable" -> entry.cancelPendingWelcomes();
+                case "earlyUse" -> {
+                    entry.onInteract(player);
+                    verify(player).sendPluginMessage(eq(plugin), eq("BungeeCord"), any(byte[].class));
+                }
+                case "offline" -> when(player.isOnline()).thenReturn(false);
+                case "newSession" -> when(server.getPlayer(id)).thenReturn(mock(Player.class));
+                case "world" -> when(player.getWorld()).thenReturn(mock(org.bukkit.World.class));
+                case "build" -> when(build.isPresent(id)).thenReturn(true);
+                case "blocked" -> when(manager.inDisabledWorld((org.bukkit.Location) null)).thenReturn(true);
+                case "replaced" -> when(inventory.getItem(4)).thenReturn(null);
+                case "return" -> when(player.hasPlayedBefore()).thenReturn(true);
+                case "optOut" -> config.set("start_survival.welcome.enabled", false);
+                case "routeChanged" -> config.set("start_survival.server", "OTHER");
+                case "entryDisabled" -> config.set("start_survival.enabled", false);
+                case "slotConflict" -> {
+                    config.set("player_hider.enabled", true);
+                    config.set("player_hider.slot", 4);
+                }
+                case "emptyCopy" -> config.set("start_survival.welcome.messages", java.util.List.of("  "));
+                case "pluginStopped" -> when(plugin.isEnabled()).thenReturn(false);
+                default -> fail(change);
+            }
+            if (java.util.Set.of("quit", "switch", "earlyUse", "disable").contains(change)) verify(task).cancel();
+            delivery.getValue().run();
+            verify(player, never()).sendMessage(anyString());
         }
     }
 

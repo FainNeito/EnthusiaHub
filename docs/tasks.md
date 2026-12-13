@@ -1,5 +1,9 @@
 # Start Survival tasks
 
+- [x] HUB-RET-003 PROVE: on the reconciled candidate, all three first-use lines preceded the generic burst. The no-immediate-send regression failed before the timing change. Three subsequent negative tests reproduced stale dispatch after route, entry-enable and slot-reservation changes.
+- [x] HUB-RET-003 ENGINE/REFINE: the optional first-join message runs once after the greeting, cancels on departure or unload, and checks the actual session, item and current entry settings again. All 30 unit cases passed locally, including the 17 delayed-dispatch negatives. The generic actions and both immediate entry points stay independent.
+- [ ] HUB-RET-003 RELEASE: exact merged artifact review, live/staged and configuration recheck, opt-in approval, native Java and Bedrock acceptance required. Local or synthetic evidence is not activation approval.
+
 - [x] HUB-RET-002 SPEC: first-time welcome is opt-in and conditional on the actual usable owned entry; generic join actions/title untouched.
 - [x] HUB-RET-002 PROVE: actual join-handler test failed with WantedButNotInvoked for the expected welcome before implementation; four focused tests ran, one failed. Existing wrapper JAR is absent; use installed Gradle8.13/JDK23, as in prior validation.
 - [x] HUB-RET-002 ENGINE/ARCH: configurable chat is sent only by first-join handler after item grant; no persistent state, command execution, title override, transfer or reward grant.
