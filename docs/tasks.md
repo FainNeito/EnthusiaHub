@@ -1,5 +1,9 @@
 # Start Survival tasks
 
+- [x] HUB-RET-004 PROVE: previous stock copy failed the compact two-line regression (3 actual, 2 expected).
+- [x] HUB-RET-004 ENGINE: compact amber badge and gold action; existing join actions and selector untouched. Stock, missing, custom and explicitly empty lists are tested separately. Neither opt-in flag changes.
+- [ ] HUB-RET-004 RELEASE: do not overwrite local administrator text or activate on a live network as part of this change. Prior explicit lists remain as written; the new defaults apply only where absent or expressly chosen.
+
 - [x] HUB-RET-003 PROVE: on the reconciled candidate, all three first-use lines preceded the generic burst. The no-immediate-send regression failed before the timing change. Three subsequent negative tests reproduced stale dispatch after route, entry-enable and slot-reservation changes.
 - [x] HUB-RET-003 ENGINE/REFINE: the optional first-join message runs once after the greeting, cancels on departure or unload, and checks the actual session, item and current entry settings again. All 30 unit cases passed locally, including the 17 delayed-dispatch negatives. The generic actions and both immediate entry points stay independent.
 - [ ] HUB-RET-003 RELEASE: exact merged artifact review, live/staged and configuration recheck, opt-in approval, native Java and Bedrock acceptance required. Local or synthetic evidence is not activation approval.

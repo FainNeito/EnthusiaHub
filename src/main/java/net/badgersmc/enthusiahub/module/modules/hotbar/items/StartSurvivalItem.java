@@ -26,6 +26,11 @@ import org.bukkit.scheduler.BukkitTask;
 public final class StartSurvivalItem extends HotbarItem {
     // The existing greeting runs at tick 3 and its title lasts 20 + 40 + 20 ticks.
     private static final long WELCOME_DELAY_TICKS = 90L;
+    // Keep absent-list behavior identical to the packaged YAML. A parity test prevents drift
+    // without reading and parsing a resource on the server thread when a player joins.
+    private static final List<String> DEFAULT_WELCOME = List.of(
+            "<dark_gray>[ </dark_gray><gradient:#ffd36a:#f6a531>ᴇɴᴛʜᴜsɪᴀ</gradient><dark_gray> ]</dark_gray> <#f0ebe0>Welcome to the network.</#f0ebe0>",
+            "<#f0ebe0>Use </#f0ebe0><#ffc354>Start Survival</#ffc354><#f0ebe0> to join the SMP.</#f0ebe0>");
     private final SurvivalEntrySettings settings;
     // One server-thread task per first join. Never treat a reconnect as the same session.
     private final Map<Player, PendingWelcome> pending = new IdentityHashMap<>();
@@ -73,9 +78,7 @@ public final class StartSurvivalItem extends HotbarItem {
                 || !settings.equals(SurvivalEntrySettings.read(config))) return List.of();
         var messages = config.contains("start_survival.welcome.messages")
                 ? config.getStringList("start_survival.welcome.messages")
-                : List.of("&a&lWelcome to Enthusia!",
-                        "&fFind a home, complete challenges and earn Raw Gold in Survival.",
-                        "&eSelect the Start Survival item and use it to join SMP.");
+                : DEFAULT_WELCOME;
         return messages.stream().filter(line -> !line.isBlank()).toList();
     }
 

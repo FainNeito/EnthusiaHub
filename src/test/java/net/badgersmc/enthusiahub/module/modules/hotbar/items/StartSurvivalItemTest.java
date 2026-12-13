@@ -23,6 +23,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import net.badgersmc.enthusiahub.utility.TextUtil;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 final class StartSurvivalItemTest {
     private static YamlConfiguration configuredEntry() {
@@ -33,8 +36,9 @@ final class StartSurvivalItemTest {
         return config;
     }
 
-    @Test
-    void firstJoinWelcomeRequiresAnActualOwnedEntryAndPreservesJoinSelection() {
+    @ParameterizedTest
+    @ValueSource(strings = {"custom", "stock", "missing"})
+    void firstJoinWelcomeRequiresAnActualOwnedEntryAndPreservesJoinSelection(String copy) throws Exception {
         try (var mode = mockStatic(BuildMode.class)) {
             var buildMode = mock(BuildMode.class);
             mode.when(BuildMode::getInstance).thenReturn(buildMode);
@@ -43,7 +47,10 @@ final class StartSurvivalItemTest {
             var manager = mock(HotbarManager.class);
             when(manager.getPlugin()).thenReturn(plugin);
             var config = configuredEntry();
-            config.set("start_survival.welcome.messages", java.util.List.of("Welcome to Enthusia!", "Use Start Survival to join SMP."));
+            var custom = java.util.List.of("&bAdmin greeting", "&7Their next step", "One more note");
+            var stock = stockWelcome();
+            if (copy.equals("stock")) config.set("start_survival.welcome.messages", stock);
+            if (copy.equals("custom")) config.set("start_survival.welcome.messages", custom);
             var server = mock(org.bukkit.Server.class);
             var scheduler = mock(org.bukkit.scheduler.BukkitScheduler.class);
             var scheduled = mock(org.bukkit.scheduler.BukkitTask.class);
@@ -80,8 +87,10 @@ final class StartSurvivalItemTest {
             verify(scheduler).runTaskLater(eq(plugin), delivery.capture(), eq(90L));
             delivery.getValue().run();
             delivery.getValue().run(); // A stale scheduler callback must be harmless.
-            verify(player).sendMessage("Welcome to Enthusia!");
-            verify(player).sendMessage("Use Start Survival to join SMP.");
+            var expected = copy.equals("custom") ? custom : stock;
+            var notices = ArgumentCaptor.forClass(String.class);
+            verify(player, times(expected.size())).sendMessage(notices.capture());
+            assertEquals(expected.stream().map(TextUtil::color).toList(), notices.getAllValues());
             clearInvocations(player);
             when(player.hasPlayedBefore()).thenReturn(true);
             entry.hotbarPlayerJoin(event);
@@ -96,6 +105,42 @@ final class StartSurvivalItemTest {
             verify(player, never()).sendMessage(anyString());
             verify(scheduler, times(1)).runTaskLater(eq(plugin), any(Runnable.class), anyLong());
         }
+    }
+
+    private static java.util.List<String> stockWelcome() throws Exception {
+        try (var input = StartSurvivalItem.class.getResourceAsStream("/config.yml")) {
+            assertNotNull(input);
+            var yaml = YamlConfiguration.loadConfiguration(
+                    new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8));
+            assertFalse(yaml.getBoolean("start_survival.enabled", true));
+            assertFalse(yaml.getBoolean("start_survival.welcome.enabled", true));
+            return yaml.getStringList("start_survival.welcome.messages");
+        }
+    }
+
+    @Test
+    void stockBadgeAndActionRenderWithoutMarkupOrExternalFont() throws Exception {
+        var lines = stockWelcome().stream().map(TextUtil::color).toList();
+        assertEquals(2, lines.size());
+        var rendered = lines.stream().map(LegacyComponentSerializer.legacySection()::deserialize)
+                .map(PlainTextComponentSerializer.plainText()::serialize).toList();
+        assertEquals(java.util.List.of("[ ᴇɴᴛʜᴜsɪᴀ ] Welcome to the network.", "Use Start Survival to join the SMP."), rendered);
+        assertTrue(rendered.get(1).codePoints().allMatch(c -> c >= 32 && c < 127));
+        for (String line : rendered) {
+            assertTrue(line.codePoints().noneMatch(c -> Character.getType(c) == Character.PRIVATE_USE));
+        }
+        assertTrue(lines.get(0).startsWith("\u00a78[ "));
+        assertTrue(lines.get(0).contains("\u00a78 ]"));
+        for (String hex : java.util.List.of("ffd36a", "f6a531", "f0ebe0")) {
+            assertTrue(lines.get(0).toLowerCase(java.util.Locale.ROOT).contains(colorCode(hex)), hex);
+        }
+        String action = lines.get(1).toLowerCase(java.util.Locale.ROOT);
+        assertEquals(colorCode("f0ebe0") + "use " + colorCode("ffc354") + "start survival"
+                + colorCode("f0ebe0") + " to join the smp.", action);
+    }
+
+    private static String colorCode(String hex) {
+        return "\u00a7x" + hex.replaceAll("(.)", "\u00a7$1");
     }
 
     @Test

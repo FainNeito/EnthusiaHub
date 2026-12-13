@@ -1,5 +1,12 @@
 # Start Survival pilot: production-parity correction
 
+## Two-line first-use copy
+
+- `[ ᴇɴᴛʜᴜsɪᴀ ] Welcome to the network.`
+- `Use Start Survival to join the SMP.`
+
+The small-caps badge follows the selector's existing lowercase-s convention without using a custom glyph or font. Warm amber, gray brackets and off-white instructions distinguish this from the lavender selector. The action retains its ordinary spelling. Only the optional welcome defaults and omitted-list fallback change; tests exercise the real TextUtil serializer and require both sources to agree. An explicit list remains authoritative, including an empty one. The original title, generic chat, direct item, selector, joinslot, delay and eligibility controls stay unchanged.
+
 ## Follow-up: preserve the existing selector and make first-use guidance visible
 
 The reconciled 210bd70 baseline retained the real Hub selector, but its new welcome arrived before the normal join burst. An isolated ordinary Java 26.3 protocol session with the saved selector/menu fields and a sanitized join-action sequence observed all three pilot messages **before** nine other chat packets. Shortening a message alone cannot prevent the following packets from scrolling it off the screen.

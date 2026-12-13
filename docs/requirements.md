@@ -1,5 +1,8 @@
 # Survival entry requirements
 
+## HUB-RET-004
+WHEN the optional first-time chat uses shipped copy THEN it must render two compact lines with a small Enthusia badge in warm gold, gray brackets and plain readable instructions. The default configuration and omitted-list fallback must agree. Preserve explicit administrator text and empty lists, both disabled-by-default switches, the 90-tick guard and the existing hotbar, title, greeting, menu and routing.
+
 ## HUB-RET-003
 WHEN the opt-in first-time welcome is active, let the existing generic Hub greeting, configured title and held-item toast run first. The Survival item and the original amethyst selector must work immediately; never delay input or change existing join actions. Send the welcome only to the same eligible, connected first-join session still in its original allowed world with the owned entry. Do not repeat, leak to a reconnect, or retain work across use, logout, world changes, reload, or shutdown.
 
