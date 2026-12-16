@@ -15,6 +15,7 @@ import org.mockito.MockedStatic;
 import net.badgersmc.enthusiahub.EnthusiaHubPlugin;
 import net.badgersmc.enthusiahub.module.ModuleManager;
 import net.badgersmc.enthusiahub.module.ModuleType;
+import net.badgersmc.enthusiahub.module.modules.hotbar.PvPSwordModule;
 import net.badgersmc.enthusiahub.Permissions;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -23,6 +24,72 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class WorldProtectTest {
+    private void setField(WorldProtect protection, String name, boolean value) throws Exception {
+        Field field = WorldProtect.class.getDeclaredField(name);
+        field.setAccessible(true); field.set(protection, value);
+    }
+    private PvPSwordModule withSwordModule(WorldProtect protection) {
+        protection.config.set("pvp_sword.enabled", true);
+        var plugin = mock(EnthusiaHubPlugin.class);
+        var modules = mock(ModuleManager.class);
+        var sword = mock(PvPSwordModule.class);
+        doReturn(plugin).when(protection).getPlugin();
+        when(plugin.getModuleManager()).thenReturn(modules);
+        when(modules.getModule(ModuleType.PVP_SWORD)).thenReturn(sword);
+        return sword;
+    }
+    @Test void meleeAndProjectilesRequireBothPlayersToOptInAndPreserveMinigameBypass() throws Exception {
+        var protection = protection();
+        setField(protection, "playerPvP", true);
+        var sword = withSwordModule(protection);
+        var attacker = mock(Player.class);
+        var victim = mock(Player.class);
+        when(victim.getLocation()).thenReturn(mock(Location.class));
+        var arrow = mock(Projectile.class);
+        when(arrow.getShooter()).thenReturn(attacker);
+        for (boolean projectile : new boolean[]{false, true}) {
+            for (boolean attackerEnabled : new boolean[]{false, true}) {
+                for (boolean victimEnabled : new boolean[]{false, true}) {
+                    var event = mock(EntityDamageByEntityEvent.class);
+                    when(event.getDamager()).thenReturn(projectile ? arrow : attacker);
+                    when(event.getEntity()).thenReturn(victim);
+                    when(sword.isInPvPMode(attacker)).thenReturn(attackerEnabled);
+                    when(sword.isInPvPMode(victim)).thenReturn(victimEnabled);
+                    protection.onEntityDamage(event);
+                    if (attackerEnabled && victimEnabled) verify(event, never()).setCancelled(anyBoolean());
+                    else verify(event).setCancelled(true);
+                    verify(event, never()).setCancelled(false);
+                }
+            }
+            when(attacker.hasPermission(Permissions.PVP_BYPASS.getPermission())).thenReturn(true);
+            var bypass = mock(EntityDamageByEntityEvent.class);
+            when(bypass.getDamager()).thenReturn(projectile ? arrow : attacker);
+            when(bypass.getEntity()).thenReturn(victim);
+            protection.onEntityDamage(bypass);
+            verify(bypass, never()).setCancelled(anyBoolean());
+            when(attacker.hasPermission(Permissions.PVP_BYPASS.getPermission())).thenReturn(false);
+        }
+        var handler = WorldProtect.class.getMethod("onEntityDamage", EntityDamageByEntityEvent.class)
+                .getAnnotation(org.bukkit.event.EventHandler.class);
+        assertTrue(handler.ignoreCancelled());
+        assertEquals(org.bukkit.event.EventPriority.HIGHEST, handler.priority());
+    }
+    @Test void activePvPGearIsProtectedEvenWhenGeneralDurabilityIsOff() throws Exception {
+        var protection = protection();
+        setField(protection, "itemDurability", false);
+        var sword = withSwordModule(protection);
+        var player = mock(Player.class);
+        when(player.getLocation()).thenReturn(mock(Location.class));
+        var event = mock(PlayerItemDamageEvent.class);
+        when(event.getPlayer()).thenReturn(player);
+        when(sword.isInPvPMode(player)).thenReturn(true);
+        protection.onItemDamage(event);
+        verify(event).setCancelled(true);
+        clearInvocations(event);
+        when(sword.isInPvPMode(player)).thenReturn(false);
+        protection.onItemDamage(event);
+        verify(event, never()).setCancelled(anyBoolean());
+    }
     private WorldProtect protection() throws Exception {
         WorldProtect protection = mock(WorldProtect.class, CALLS_REAL_METHODS);
         Field durability = WorldProtect.class.getDeclaredField("itemDurability");

@@ -8,6 +8,7 @@ import net.badgersmc.enthusiahub.cooldown.CooldownType;
 import net.badgersmc.enthusiahub.module.Module;
 import net.badgersmc.enthusiahub.module.ModuleType;
 import net.badgersmc.enthusiahub.module.modules.hologram.Hologram;
+import net.badgersmc.enthusiahub.module.modules.hotbar.PvPSwordModule;
 import net.badgersmc.enthusiahub.module.modules.player.PvPMode;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -143,9 +144,21 @@ public class WorldProtect extends Module {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onItemDamage(PlayerItemDamageEvent event) {
-        if (itemDurability && !inDisabledWorld(event.getPlayer().getLocation())) {
+        if (!inDisabledWorld(event.getPlayer().getLocation()) && (itemDurability || isInHubPvP(event.getPlayer()))) {
             event.setCancelled(true);
         }
+    }
+
+    private boolean isInHubPvP(Player player) {
+        if (config.getBoolean("pvp_sword.enabled")) {
+            PvPSwordModule sword = (PvPSwordModule) getPlugin().getModuleManager().getModule(ModuleType.PVP_SWORD);
+            if (sword != null && sword.isInPvPMode(player)) return true;
+        }
+        if (config.getBoolean("pvp_mode.enabled")) {
+            PvPMode legacy = (PvPMode) getPlugin().getModuleManager().getModule(ModuleType.PVP_MODE);
+            return legacy != null && legacy.isPlayerInPvPMode(player.getUniqueId());
+        }
+        return false;
     }
 
     private boolean blocksContainer(Player player, Inventory inventory) {
@@ -394,7 +407,6 @@ public class WorldProtect extends Module {
         Player player = (Player) event.getEntity();
         if (inDisabledWorld(player.getLocation())) return;
         if (BuildMode.getInstance().isPresent(player.getUniqueId())) return;
-        PvPMode pvpMode = (PvPMode) getPlugin().getModuleManager().getModule(ModuleType.PVP_MODE);
         EntityDamageEvent.DamageCause cause = event.getCause();
         switch (cause) {
             case FALL:
@@ -405,9 +417,7 @@ public class WorldProtect extends Module {
                 break;
             case FIRE:
             case FIRE_TICK:
-                if (config.getBoolean("pvp_mode.enabled")) {
-                    if (pvpMode.isPlayerInPvPMode(player.getUniqueId())) return;
-                }
+                if (isInHubPvP(player)) return;
             case LAVA:
                 if (fireDamage) event.setCancelled(true);
                 break;
@@ -424,7 +434,7 @@ public class WorldProtect extends Module {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityDamage(EntityDamageByEntityEvent event) {
         if (!playerPvP) return;
 
@@ -442,6 +452,16 @@ public class WorldProtect extends Module {
             Projectile proj = (Projectile) event.getDamager();
             if (proj.getShooter() instanceof Player
                     && ((Player) proj.getShooter()).hasPermission(Permissions.PVP_BYPASS.getPermission())) return;
+        }
+
+        if (config.getBoolean("pvp_sword.enabled")) {
+            Player attacker = event.getDamager() instanceof Player direct ? direct :
+                    event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter ? shooter : null;
+            if (attacker != null) {
+                PvPSwordModule sword = (PvPSwordModule) getPlugin().getModuleManager().getModule(ModuleType.PVP_SWORD);
+                if (sword == null || !sword.isInPvPMode(attacker) || !sword.isInPvPMode(victim)) event.setCancelled(true);
+                return;
+            }
         }
 
         if (event.getDamager() instanceof Player) {

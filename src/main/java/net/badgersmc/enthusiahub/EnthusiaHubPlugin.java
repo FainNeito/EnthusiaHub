@@ -149,9 +149,9 @@ public class EnthusiaHubPlugin extends JavaPlugin {
 
 	public void onDisable() {
 		Bukkit.getScheduler().cancelTasks(this);
-		moduleManager.unloadModules();
-		inventoryManager.onDisable();
-		//configManager.saveFiles();
+		// Paper can call onDisable after a partial or aborted enable.
+		if (moduleManager != null) moduleManager.unloadModules();
+		if (inventoryManager != null) inventoryManager.onDisable();
 	}
 
 	public void reload() {
