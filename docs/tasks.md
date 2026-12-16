@@ -1,5 +1,9 @@
 # Start Survival tasks
 
+- [x] HUB-RET-005 SPEC/PROVE: document the website-theme scope and pin the visible copy and colors in renderer tests.
+- [x] HUB-RET-005 ENGINE: align the two default welcome lines and that item's default name/lore; keep YAML and missing-section fallbacks in parity. Do not rewrite saved overrides.
+- [ ] HUB-RET-005 RELEASE: read back any explicit retained copy first. Applying revised defaults to an existing installation is separately approved configuration work; this PR does not deploy, activate or reload anything.
+
 - [x] HUB-RET-004 PROVE: previous stock copy failed the compact two-line regression (3 actual, 2 expected).
 - [x] HUB-RET-004 ENGINE: compact amber badge and gold action; existing join actions and selector untouched. Stock, missing, custom and explicitly empty lists are tested separately. Neither opt-in flag changes.
 - [ ] HUB-RET-004 RELEASE: do not overwrite local administrator text or activate on a live network as part of this change. Prior explicit lists remain as written; the new defaults apply only where absent or expressly chosen.

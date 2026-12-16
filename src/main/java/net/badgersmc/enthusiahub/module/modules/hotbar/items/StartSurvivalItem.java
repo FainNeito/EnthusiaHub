@@ -29,8 +29,8 @@ public final class StartSurvivalItem extends HotbarItem {
     // Keep absent-list behavior identical to the packaged YAML. A parity test prevents drift
     // without reading and parsing a resource on the server thread when a player joins.
     private static final List<String> DEFAULT_WELCOME = List.of(
-            "<dark_gray>[ </dark_gray><gradient:#ffd36a:#f6a531>ᴇɴᴛʜᴜsɪᴀ</gradient><dark_gray> ]</dark_gray> <#f0ebe0>Welcome to Enthusia!</#f0ebe0>",
-            "<#f0ebe0>Use </#f0ebe0><#ffc354>Start Survival</#ffc354><#f0ebe0> to join the SMP.</#f0ebe0>");
+            "<#c0261d>[ </#c0261d><gradient:#f2d887:#edc330>ᴇɴᴛʜᴜsɪᴀ</gradient><#c0261d> ]</#c0261d> <#fff6e0>Welcome to Enthusia!</#fff6e0>",
+            "<#fff6e0>Use </#fff6e0><#ffcf1f>Start Survival</#ffcf1f><#fff6e0> to join the SMP.</#fff6e0>");
     private final SurvivalEntrySettings settings;
     // One server-thread task per first join. Never treat a reconnect as the same session.
     private final Map<Player, PendingWelcome> pending = new IdentityHashMap<>();

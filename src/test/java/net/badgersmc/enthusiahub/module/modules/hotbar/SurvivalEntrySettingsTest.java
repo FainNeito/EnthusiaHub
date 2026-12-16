@@ -1,7 +1,10 @@
 package net.badgersmc.enthusiahub.module.modules.hotbar;
 
 import static org.junit.jupiter.api.Assertions.*;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import net.badgersmc.enthusiahub.utility.TextUtil;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -12,6 +15,48 @@ final class SurvivalEntrySettingsTest {
         yaml.set("start_survival.server", "SMP");
         yaml.set("start_survival.slot", 4);
         return yaml;
+    }
+
+    @Test
+    void stockItemMatchesMissingSectionFallbackAndRendersTheWebsitePalette() throws Exception {
+        YamlConfiguration yaml;
+        try (var input = getClass().getResourceAsStream("/config.yml")) {
+            assertNotNull(input);
+            yaml = YamlConfiguration.loadConfiguration(new InputStreamReader(input, StandardCharsets.UTF_8));
+        }
+        var configured = SurvivalEntrySettings.itemSection(yaml);
+        var fallback = SurvivalEntrySettings.itemSection(new YamlConfiguration());
+        assertEquals(configured.getValues(false), fallback.getValues(false));
+        assertEquals("GRASS_BLOCK", fallback.getString("material"));
+        assertEquals(1, fallback.getInt("amount"));
+        assertEquals(rgb("ffcf1f") + "\u00a7lStart Survival " + rgb("ad914b") + "(Use item)",
+                TextUtil.color(fallback.getString("display_name")));
+        assertEquals(List.of(rgb("fff6e0") + "Find wilderness, build a home.",
+                        rgb("fff6e0") + "Use this item to join the SMP."),
+                fallback.getStringList("lore").stream().map(TextUtil::color).toList());
+    }
+
+    @Test
+    void itemOverridesIncludingBlankNameOrLoreStayAuthoritative() {
+        var yaml = config();
+        var configured = yaml.createSection("start_survival.item");
+        configured.set("material", "OAK_SAPLING");
+        configured.set("display_name", "&fCustom name");
+        configured.set("lore", List.of("&8Custom lore", ""));
+        assertSame(configured, SurvivalEntrySettings.itemSection(yaml));
+        assertEquals("&fCustom name", configured.getString("display_name"));
+        assertEquals(List.of("&8Custom lore", ""), configured.getStringList("lore"));
+
+        configured.set("display_name", "");
+        configured.set("lore", List.of());
+        assertSame(configured, SurvivalEntrySettings.itemSection(yaml));
+        assertEquals("", configured.getString("display_name"));
+        assertEquals(List.of(), configured.getStringList("lore"));
+        assertEquals("OAK_SAPLING", configured.getString("material"));
+    }
+
+    private static String rgb(String hex) {
+        return "\u00a7x" + hex.replaceAll("(.)", "\u00a7$1");
     }
 
     @Test
