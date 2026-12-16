@@ -14,6 +14,13 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.DoubleChest;
+import org.bukkit.event.Event;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.*;
 import org.bukkit.entity.minecart.CommandMinecart;
@@ -84,6 +91,7 @@ public class WorldProtect extends Module {
             Material.DAMAGED_ANVIL
     );
 
+    private boolean itemDurability;
     private boolean hungerLoss;
     private boolean fallDamage;
     private boolean weatherChange;
@@ -109,6 +117,7 @@ public class WorldProtect extends Module {
     @Override
     public void onEnable() {
         FileConfiguration config = getConfig(ConfigType.SETTINGS);
+        itemDurability = config.getBoolean("world_settings.disable_item_durability", true);
         hungerLoss = config.getBoolean("world_settings.disable_hunger_loss");
         fallDamage = config.getBoolean("world_settings.disable_fall_damage");
         playerPvP = config.getBoolean("world_settings.disable_player_pvp");
@@ -132,6 +141,42 @@ public class WorldProtect extends Module {
     public void onDisable() {
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onItemDamage(PlayerItemDamageEvent event) {
+        if (itemDurability && !inDisabledWorld(event.getPlayer().getLocation())) {
+            event.setCancelled(true);
+        }
+    }
+
+    private boolean blocksContainer(Player player, Inventory inventory) {
+        if (!blockInteract || inDisabledWorld(player.getLocation())) return false;
+        if (!(inventory.getHolder() instanceof BlockState) && !(inventory.getHolder() instanceof DoubleChest)) return false;
+        if (BuildMode.getInstance().isPresent(player.getUniqueId())) return false;
+        return !config.getBoolean("legacySystems.permissionsEnabled")
+                || !player.hasPermission(Permissions.EVENT_BLOCK_INTERACT.getPermission());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onContainerOpen(InventoryOpenEvent event) {
+        if (event.getPlayer() instanceof Player player && blocksContainer(player, event.getInventory())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onContainerClick(InventoryClickEvent event) {
+        if (event.getWhoClicked() instanceof Player player && blocksContainer(player, event.getView().getTopInventory())) {
+            // Includes shift-click, number-key swaps, offhand swaps and collect-to-cursor.
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onContainerDrag(InventoryDragEvent event) {
+        if (event.getWhoClicked() instanceof Player player && blocksContainer(player, event.getView().getTopInventory())) {
+            event.setCancelled(true);
+        }
+    }
     // Prevent sign editing
     @EventHandler(priority = EventPriority.HIGH)
     public void onSignChange(SignChangeEvent event) {
@@ -209,7 +254,7 @@ public class WorldProtect extends Module {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onBlockInteract(PlayerInteractEvent event) {
         if (!blockInteract || inDisabledWorld(event.getPlayer().getLocation())) return;
 
@@ -223,9 +268,11 @@ public class WorldProtect extends Module {
 
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             Material type = block.getType();
+            // Explicitly deny block use even when another handler permits the held item.
 
             // Check generic interactables first
-            if (interactables.contains(type)) {
+            if (block.getState() instanceof org.bukkit.inventory.InventoryHolder || interactables.contains(type)) {
+                event.setUseInteractedBlock(Event.Result.DENY);
                 event.setCancelled(true);
                 if (tryCooldown(player.getUniqueId(), CooldownType.BLOCK_INTERACT, 3)) {
                     Messages.EVENT_BLOCK_INTERACT.send(player);
