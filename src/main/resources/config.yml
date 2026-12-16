@@ -52,6 +52,28 @@
 check-updates: true
 version: 3.7.0
 
+# Optional one-interaction SMP entry. Set the actual proxy server name before enabling.
+# Existing server selector remains available. A reserved/occupied slot is never replaced.
+start_survival:
+  enabled: false
+  server: ""
+  slot: 4
+  select_on_join: true
+  # First Hub join only, after the actual owned entry is granted. No title override.
+  welcome:
+    enabled: false
+    # An explicit list replaces both lines. Set [] to suppress this tip.
+    messages:
+      - "<#c0261d>[ </#c0261d><gradient:#f2d887:#edc330>ᴇɴᴛʜᴜsɪᴀ</gradient><#c0261d> ]</#c0261d> <#fff6e0>Welcome to Enthusia!</#fff6e0>"
+      - "<#fff6e0>Use </#fff6e0><#ffcf1f>Start Survival</#ffcf1f><#fff6e0> to join the SMP.</#fff6e0>"
+  item:
+    material: GRASS_BLOCK
+    amount: 1
+    display_name: "<#ffcf1f><bold>Start Survival </bold></#ffcf1f><#ad914b>(Use item)</#ad914b>"
+    lore:
+      - "<#fff6e0>Find wilderness, build a home.</#fff6e0>"
+      - "<#fff6e0>Use this item to join the SMP.</#fff6e0>"
+
 # If you use multiple worlds set this to true
 multiple_worlds: false
 
@@ -254,6 +276,7 @@ anti_swear:
 
 world_settings:
   # Player
+  disable_item_durability: true
   disable_hunger_loss: true
   disable_fall_damage: true
   disable_player_pvp: true

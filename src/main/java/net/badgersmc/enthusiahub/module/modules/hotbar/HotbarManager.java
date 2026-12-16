@@ -7,6 +7,7 @@ import net.badgersmc.enthusiahub.module.Module;
 import net.badgersmc.enthusiahub.module.ModuleType;
 import net.badgersmc.enthusiahub.module.modules.hotbar.items.CustomItem;
 import net.badgersmc.enthusiahub.module.modules.hotbar.items.PlayerHider;
+import net.badgersmc.enthusiahub.module.modules.hotbar.items.StartSurvivalItem;
 import net.badgersmc.enthusiahub.utility.ItemStackBuilder;
 import net.badgersmc.enthusiahub.module.modules.hotbar.items.PvPSwordItem;
 import org.bukkit.event.HandlerList;
@@ -81,14 +82,30 @@ public class HotbarManager extends Module {
             pvpSwordItem.setAllowMovement(config.getBoolean("pvp_sword.disable_inventory_movement", true));
             registerHotbarItem(pvpSwordItem);
         }
-        giveItems();
+
+        SurvivalEntrySettings entry = SurvivalEntrySettings.read(config);
+        if (entry != null) {
+            registerHotbarItem(new StartSurvivalItem(
+                    this, ItemStackBuilder.getItemStack(SurvivalEntrySettings.itemSection(config)).build(), entry));
+        } else if (config.getBoolean("start_survival.enabled", false)) {
+            getPlugin().getLogger().warning("Start Survival disabled: server='" + config.getString("start_survival.server")
+                    + "', slot=" + config.getInt("start_survival.slot", 4)
+                    + " is invalid or the slot is reserved by another hotbar feature. Change start_survival.slot or the feature's slot.");
+        }
+		giveItems();
+
 	}
 
 	@Override
 	public void onDisable() {
+		if (hotbarItems == null) return;
+		for (HotbarItem item : hotbarItems) {
+			if (item instanceof StartSurvivalItem start) start.cancelPendingWelcomes();
+		}
+
         if (pvpSwordItem != null) pvpSwordItem.shutdown();
         removeItems();
-        if (hotbarItems != null) hotbarItems.forEach(HandlerList::unregisterAll);
+        hotbarItems.forEach(HandlerList::unregisterAll);
         pvpSwordItem = null;
 	}
 
