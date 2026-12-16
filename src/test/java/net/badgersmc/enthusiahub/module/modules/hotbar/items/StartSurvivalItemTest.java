@@ -114,6 +114,7 @@ final class StartSurvivalItemTest {
                     new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8));
             assertFalse(yaml.getBoolean("start_survival.enabled", true));
             assertFalse(yaml.getBoolean("start_survival.welcome.enabled", true));
+            assertEquals("", yaml.getString("start_survival.server"));
             return yaml.getStringList("start_survival.welcome.messages");
         }
     }
@@ -129,14 +130,14 @@ final class StartSurvivalItemTest {
         for (String line : rendered) {
             assertTrue(line.codePoints().noneMatch(c -> Character.getType(c) == Character.PRIVATE_USE));
         }
-        assertTrue(lines.get(0).startsWith("\u00a78[ "));
-        assertTrue(lines.get(0).contains("\u00a78 ]"));
-        for (String hex : java.util.List.of("ffd36a", "f6a531", "f0ebe0")) {
+        assertTrue(lines.get(0).startsWith(colorCode("c0261d") + "[ "));
+        assertTrue(lines.get(0).contains(colorCode("c0261d") + " ]"));
+        for (String hex : java.util.List.of("f2d887", "edc330", "fff6e0")) {
             assertTrue(lines.get(0).toLowerCase(java.util.Locale.ROOT).contains(colorCode(hex)), hex);
         }
         String action = lines.get(1).toLowerCase(java.util.Locale.ROOT);
-        assertEquals(colorCode("f0ebe0") + "use " + colorCode("ffc354") + "start survival"
-                + colorCode("f0ebe0") + " to join the smp.", action);
+        assertEquals(colorCode("fff6e0") + "use " + colorCode("ffcf1f") + "start survival"
+                + colorCode("fff6e0") + " to join the smp.", action);
     }
 
     private static String colorCode(String hex) {

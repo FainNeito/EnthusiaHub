@@ -71,16 +71,8 @@ public class HotbarManager extends Module {
 
         SurvivalEntrySettings entry = SurvivalEntrySettings.read(config);
         if (entry != null) {
-            var section = config.getConfigurationSection("start_survival.item");
-            if (section == null) {
-                var defaults = new org.bukkit.configuration.file.YamlConfiguration();
-                section = defaults.createSection("item");
-                section.set("material", "GRASS_BLOCK");
-                section.set("display_name", "&a&lStart Survival &7(Use item)");
-                section.set("lore", List.of("&7Find wilderness, build a home.", "&7Use this item to join the SMP."));
-            }
             registerHotbarItem(new StartSurvivalItem(
-                    this, ItemStackBuilder.getItemStack(section).build(), entry));
+                    this, ItemStackBuilder.getItemStack(SurvivalEntrySettings.itemSection(config)).build(), entry));
         } else if (config.getBoolean("start_survival.enabled", false)) {
             getPlugin().getLogger().warning("Start Survival disabled: server='" + config.getString("start_survival.server")
                     + "', slot=" + config.getInt("start_survival.slot", 4)

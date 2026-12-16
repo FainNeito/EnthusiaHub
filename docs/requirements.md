@@ -1,5 +1,8 @@
 # Survival entry requirements
 
+## HUB-RET-005
+WHEN an optional Start Survival item or first-join tip uses shipped defaults THEN the labels and chat SHALL use the approved Enthusia website palette: cream body, gold actions, a soft gold badge gradient, crimson bracket ornaments and a muted copper item hint. Preserve visible wording, bold item name, vanilla-readable text, both opt-in switches, slot/selection, welcome lifecycle and proxy behavior. Explicit administrator copy, including blank names or empty lists, stays as saved. Apply no global theme and change no existing selector or join events.
+
 ## HUB-RET-004
 WHEN the optional first-time chat uses shipped copy THEN it must render two compact lines with a small Enthusia badge in warm gold, gray brackets and plain readable instructions. The default configuration and omitted-list fallback must agree. Preserve explicit administrator text and empty lists, both disabled-by-default switches, the 90-tick guard and the existing hotbar, title, greeting, menu and routing.
 
